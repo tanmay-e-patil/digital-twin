@@ -29,11 +29,11 @@ export default function Twin() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [sessionId, setSessionId] = useState<string>("");
   const [showScrollButton, setShowScrollButton] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const container = messagesContainerRef.current;
+    container?.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
     setShowScrollButton(false);
   };
 
@@ -259,7 +259,6 @@ export default function Twin() {
           </div>
         )}
 
-        <div ref={messagesEndRef} />
       </CardContent>
 
       <CardFooter className="border-t border-border bg-secondary/60 p-2">
