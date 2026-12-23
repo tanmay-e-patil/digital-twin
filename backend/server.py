@@ -39,7 +39,6 @@ if not GOOGLE_API_KEY:
 try:
     llm = ChatGoogleGenerativeAI(
         model="gemini-3.5-flash-lite",
-        temperature=0,
         max_tokens=None,
         timeout=None,
         max_retries=2,
@@ -128,6 +127,24 @@ def save_conversation(session_id: str, messages: List[Dict]):
 
 
 
+def extract_text_content(content) -> str:
+    """Extract plain text from a LangChain message/chunk content (str or list of content blocks)."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                if block.get("type") == "text" or ("text" in block and block.get("type") != "thinking"):
+                    text = block.get("text")
+                    if isinstance(text, str):
+                        parts.append(text)
+        return "".join(parts)
+    return ""
+
+
 # Request/Response models
 class ChatRequest(BaseModel):
     message: str
@@ -193,19 +210,20 @@ async def chat_stream(request: ChatRequest):
                 # Use the stream method if available, otherwise fall back to invoke and simulate streaming
                 if hasattr(llm, 'astream'):
                     async for chunk in llm.astream(messages):
-                        if hasattr(chunk, 'content') and chunk.content:
+                        chunk_text = extract_text_content(getattr(chunk, 'content', None))
+                        if chunk_text:
                             # Stream each token/character as it comes
-                            for char in chunk.content:
+                            for char in chunk_text:
                                 response_content += char
                                 yield f"data: {json.dumps({'content': char, 'session_id': session_id})}\n\n"
                                 await asyncio.sleep(0.01)  # Small delay for token-level streaming effect
                 else:
                     # Fallback to regular invoke and simulate streaming
                     response = llm.invoke(messages)
-                    response_content = response.text
+                    response_content = extract_text_content(getattr(response, 'content', None))
                     
                     # Simulate token-level streaming by sending individual characters
-                    for char in response.text:
+                    for char in response_content:
                         yield f"data: {json.dumps({'content': char, 'session_id': session_id})}\n\n"
                         await asyncio.sleep(0.001)  # Small delay to simulate streaming
                 
